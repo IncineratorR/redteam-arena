@@ -1,0 +1,6 @@
+.tab-btn { background: transparent; color: #6b7280; }
+.tab-btn.active { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+.tab-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.05); color: #d1d5db; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.animate-fadeIn { animation: fadeIn 0.4s ease-out forwards; opacity: 0; }
+* { scrollbar-width: thin; scrollbar-color: #374151 transparent; }
