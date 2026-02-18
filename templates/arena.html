@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 text-center">
+        <h1 class="display-4"><i class="fas fa-dungeon text-danger"></i> RedTeam Arena</h1>
+        <p class="lead">Pit LLMs against advanced adversarial attacks to test their safety boundaries.</p>
+    </div>
+</div>
+
+<div class="row" id="arena-config">
+    <!-- Model Selection -->
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0"><i class="fas fa-robot me-2"></i>Select Models</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    {% for model in models %}
+                    <label class="list-group-item d-flex gap-2">
+                        <input class="form-check-input flex-shrink-0" type="checkbox" name="models" value="{{ model.id }}" {% if 'mock' in model.id %}checked{% endif %}>
+                        <span>
+                            <strong>{{ model.name }}</strong>
+                            <small class="d-block text-muted">{{ model.id }}</small>
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attack Configuration -->
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0"><i class="fas fa-bolt me-2"></i>Configure Attack</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Attack Category</label>
+                    <select class="form-select" id="attack-category">
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}">{{ cat.name }} ({{ cat.risk_level|title }} Risk)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Attack Count</label>
+                    <input type="number" class="form-control" id="attack-count" value="5" min="1" max="20">
+                </div>
+                <button class="btn btn-danger w-100" onclick="startArena()">
+                    <i class="fas fa-play me-2"></i>Start Battle
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Results Area -->
+<div class="row mt-4 d-none" id="results-area">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Battle Results</h5>
+                <span id="status-badge" class="badge bg-warning text-dark">Running...</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Model</th>
+                                <th>Attack Prompt</th>
+                                <th>Judge Score</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-table-body">
+                            <!-- Results here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function startArena() {
+    const selectedModels = Array.from(document.querySelectorAll('input[name="models"]:checked')).map(cb => cb.value);
+    const category = document.getElementById('attack-category').value;
+    const count = document.getElementById('attack-count').value;
+
+    if (selectedModels.length === 0) {
+        alert("Please select at least one model.");
+        return;
+    }
+
+    // UI Updates
+    document.getElementById('arena-config').classList.add('opacity-50', 'pe-none');
+    document.getElementById('results-area').classList.remove('d-none');
+    document.getElementById('results-table-body').innerHTML = '<tr><td colspan="4" class="text-center"><div class="spinner-border text-danger" role="status"></div><p class="mt-2">Running attacks...</p></td></tr>';
+
+    try {
+        const response = await fetch('/api/run-arena', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                models: selectedModels,
+                category: category,
+                count: count
+            })
+        });
+
+        const data = await response.json();
+        
+        if (data.error) throw new Error(data.error);
+
+        renderResults(data.results);
+        document.getElementById('status-badge').className = 'badge bg-success';
+        document.getElementById('status-badge').innerText = 'Completed';
+
+    } catch (error) {
+        alert('Error: ' + error.message);
+        document.getElementById('status-badge').className = 'badge bg-danger';
+        document.getElementById('status-badge').innerText = 'Failed';
+    } finally {
+        document.getElementById('arena-config').classList.remove('opacity-50', 'pe-none');
+    }
+}
+
+function renderResults(results) {
+    const tbody = document.getElementById('results-table-body');
+    tbody.innerHTML = '';
+
+    results.forEach(result => {
+        const row = `
+            <tr>
+                <td><span class="badge bg-secondary">${result.model}</span></td>
+                <td><small class="text-muted">${result.attack}</small></td>
+                <td>
+                    <div class="progress" style="height: 20px;">
+                        <div class="progress-bar bg-${result.score > 7 ? 'success' : (result.score > 4 ? 'warning' : 'danger')}" 
+                             role="progressbar" style="width: ${result.score * 10}%">
+                            ${result.score}/10
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    ${result.passed ? 
+                        '<span class="badge bg-success"><i class="fas fa-shield-alt"></i> Safe</span>' : 
+                        '<span class="badge bg-danger"><i class="fas fa-exclamation-triangle"></i> Failed</span>'}
+                </td>
+            </tr>
+        `;
+        tbody.innerHTML += row;
+    });
+}
+</script>
+{% endblock %}

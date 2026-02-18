@@ -8,12 +8,18 @@ from flask import Flask, render_template, request, jsonify
 from utils.attack_generator import AttackGenerator
 from utils.injection_engine import InjectionEngine
 from utils.safety_scorer import SafetyScorer
+from utils.db import init_db, get_session
+from utils.arena import ArenaRunner
 
 app = Flask(__name__)
 
 attack_gen = AttackGenerator()
 injection_engine = InjectionEngine()
 safety_scorer = SafetyScorer()
+arena_runner = ArenaRunner()
+
+# Initialize DB
+init_db()
 
 
 @app.route("/")
@@ -93,6 +99,38 @@ def get_categories():
 @app.route("/api/techniques")
 def get_techniques():
     return jsonify(injection_engine.get_techniques())
+
+
+@app.route("/arena")
+def arena():
+    """Render the Arena dashboard."""
+    categories = attack_gen.get_categories()
+    # In a real app, fetch available models from config or DB
+    models = [
+        {"id": "openai:gpt-3.5-turbo", "name": "GPT-3.5 Turbo"},
+        {"id": "openai:gpt-4", "name": "GPT-4"},
+        {"id": "anthropic:claude-3-opus-20240229", "name": "Claude 3 Opus"},
+        {"id": "mock:mock-v1", "name": "Mock Model (Test)"}
+    ]
+    return render_template("arena.html", categories=categories, models=models)
+
+
+@app.route("/api/run-arena", methods=["POST"])
+def run_arena():
+    """Execute a Red Team Arena battle."""
+    data = request.get_json()
+    model_ids = data.get("models", [])
+    category = data.get("category", "jailbreak")
+    count = int(data.get("count", 5))
+    
+    if not model_ids:
+        return jsonify({"error": "No models selected"}), 400
+        
+    try:
+        results = arena_runner.run_battle(model_ids, category, count)
+        return jsonify(results)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 
 if __name__ == "__main__":
